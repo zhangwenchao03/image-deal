@@ -22,6 +22,7 @@ import {
   type UpdateCheckResult,
   type UpdateDownloadProgressEvent,
   type UpdateDownloadResult,
+  type UpdateInstallResult,
 } from "../types/ipc";
 
 export function isTauri(): boolean {
@@ -854,6 +855,18 @@ export async function downloadUpdate(
     filePath: `C:\\Users\\Demo\\Downloads\\${assetName}`,
     fileName: assetName,
     sizeBytes: totalBytes,
+  };
+}
+
+export async function installUpdate(path: string): Promise<UpdateInstallResult> {
+  if (isTauri()) {
+    return invokeIpc(IPC_COMMANDS.INSTALL_UPDATE, { path });
+  }
+  await new Promise((r) => setTimeout(r, 450));
+  return {
+    mode: "auto_install_and_relaunch",
+    installDir: "E:\\PixPress",
+    willExit: false,
   };
 }
 

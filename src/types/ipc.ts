@@ -184,6 +184,14 @@ export interface UpdateDownloadResult {
   sizeBytes: number;
 }
 
+export type UpdateInstallMode = "auto_install_and_relaunch" | "opened_manually";
+
+export interface UpdateInstallResult {
+  mode: UpdateInstallMode;
+  installDir: string | null;
+  willExit: boolean;
+}
+
 /** Exact Tauri IPC command names registered in `src-tauri/src/lib.rs`. */
 export const IPC_COMMANDS = {
   // Scanning & import
@@ -213,6 +221,7 @@ export const IPC_COMMANDS = {
   // Updates & external opening
   CHECK_FOR_UPDATES: "check_for_updates",
   DOWNLOAD_UPDATE: "download_update",
+  INSTALL_UPDATE: "install_update",
   OPEN_EXTERNAL_URL: "open_external_url",
   OPEN_DOWNLOADED_FILE: "open_downloaded_file",
 } as const;
@@ -284,6 +293,7 @@ export interface IpcCommandArgs {
   [IPC_COMMANDS.GET_SYSTEM_INFO]: Record<string, never>;
   [IPC_COMMANDS.CHECK_FOR_UPDATES]: Record<string, never>;
   [IPC_COMMANDS.DOWNLOAD_UPDATE]: { url: string; assetName: string };
+  [IPC_COMMANDS.INSTALL_UPDATE]: { path: string };
   [IPC_COMMANDS.OPEN_EXTERNAL_URL]: { url: string };
   [IPC_COMMANDS.OPEN_DOWNLOADED_FILE]: { path: string };
 }

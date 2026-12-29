@@ -58,6 +58,7 @@ pub fn run() {
             commands::system::get_system_info,
             commands::update::check_for_updates,
             commands::update::download_update,
+            commands::update::install_update,
             commands::update::open_external_url,
             commands::update::open_downloaded_file,
         ])

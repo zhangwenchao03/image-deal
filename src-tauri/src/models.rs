@@ -367,3 +367,12 @@ pub struct UpdateDownloadResult {
     pub file_name: String,
     pub size_bytes: u64,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInstallResult {
+    /// "auto_install_and_relaunch" | "opened_manually"
+    pub mode: String,
+    pub install_dir: Option<String>,
+    pub will_exit: bool,
+}

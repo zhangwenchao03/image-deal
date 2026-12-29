@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use crate::models::{
     events, UpdateCheckResult, UpdateDownloadProgressEvent, UpdateDownloadResult,
+    UpdateInstallResult,
 };
 
 const GITHUB_LATEST_RELEASE_URL: &str =
@@ -553,6 +554,13 @@ pub(crate) fn normalize_shell_open_path(path_str: &str) -> String {
 /// Launch/open a downloaded installer or archive file with the OS default handler.
 #[tauri::command]
 pub fn open_downloaded_file(app: AppHandle, path: String) -> Result<(), String> {
+    let open_target = resolve_existing_file_path(&path)?;
+    app.opener()
+        .open_path(open_target, None::<&str>)
+        .map_err(|e| format!("Failed to open downloaded file: {e}"))
+}
+
+fn resolve_existing_file_path(path: &str) -> Result<String, String> {
     let trimmed = path.trim();
     let target = Path::new(trimmed);
     if trimmed.is_empty() || !target.exists() {
@@ -568,10 +576,253 @@ pub fn open_downloaded_file(app: AppHandle, path: String) -> Result<(), String> 
     let open_target = normalize_shell_open_path(&raw_str);
     #[cfg(not(windows))]
     let open_target = raw_str.into_owned();
+    Ok(open_target)
+}
+
+/// Detect whether the executable directory is a local Cargo dev/target output directory
+/// (e.g., `.../target/debug`, `.../target/release`, or `.../target/<triple>/release`).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn is_dev_build_dir(dir: &Path) -> bool {
+    let parts: Vec<String> = dir
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(os) => Some(os.to_string_lossy().to_ascii_lowercase()),
+            _ => None,
+        })
+        .collect();
+
+    let len = parts.len();
+    let is_profile = |s: &str| s == "debug" || s == "release";
+    if len >= 2 && parts[len - 2] == "target" && is_profile(&parts[len - 1]) {
+        return true;
+    }
+    if len >= 3 && parts[len - 3] == "target" && is_profile(&parts[len - 1]) {
+        return true;
+    }
+    false
+}
+
+/// Escape a string as a PowerShell single-quoted literal (doubles internal single quotes).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn ps_single_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "''"))
+}
+
+/// Strip trailing path separators from an NSIS `/D=` target directory while keeping drive roots (`C:\`).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn normalize_nsis_install_dir(dir: &str) -> String {
+    let trimmed = dir.trim();
+    if trimmed.len() <= 3 && trimmed.ends_with(['\\', '/']) {
+        return trimmed.to_string();
+    }
+    trimmed.trim_end_matches(['\\', '/']).to_string()
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WindowsInstallerKind {
+    NsisExe,
+    Msi,
+}
+
+/// Generate a detached PowerShell 5.1 helper script that waits for the current process to exit,
+/// runs the NSIS `.exe` or `.msi` installer silently into `$installDir`, relaunches PixPress,
+/// and cleans up the temporary `.ps1` file.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn build_windows_updater_script(
+    kind: WindowsInstallerKind,
+    parent_pid: u32,
+    installer_path: &str,
+    install_dir: &str,
+    current_exe_name: &str,
+) -> String {
+    let clean_install_dir = normalize_nsis_install_dir(install_dir);
+    let ps_installer = ps_single_quote(installer_path);
+    let ps_install_dir = ps_single_quote(&clean_install_dir);
+    let ps_fallback_exe = ps_single_quote(current_exe_name);
+
+    let (process_file_line, process_args_line) = match kind {
+        WindowsInstallerKind::NsisExe => (
+            "$psi.FileName = $installer",
+            // CRITICAL NSIS rule: /D= MUST be the final argument and MUST NOT be quoted even with spaces.
+            "$psi.Arguments = '/S /D=' + $installDir",
+        ),
+        WindowsInstallerKind::Msi => (
+            "$psi.FileName = 'msiexec.exe'",
+            "$psi.Arguments = '/i \"' + $installer + '\" /passive'",
+        ),
+    };
+
+    format!(
+        r#"$ErrorActionPreference = 'SilentlyContinue'
+$parentPid = {parent_pid}
+$installer = {ps_installer}
+$installDir = {ps_install_dir}
+$fallbackExeName = {ps_fallback_exe}
+
+$deadline = (Get-Date).AddSeconds(15)
+while ((Get-Date) -lt $deadline) {{
+    $running = Get-Process -Id $parentPid -ErrorAction SilentlyContinue
+    if (-not $running) {{
+        break
+    }}
+    Start-Sleep -Milliseconds 250
+}}
+Start-Sleep -Milliseconds 300
+
+$exitCode = -1
+try {{
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    {process_file_line}
+    {process_args_line}
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    if ($null -ne $proc) {{
+        $proc.WaitForExit()
+        $exitCode = $proc.ExitCode
+    }}
+}} catch {{
+    $exitCode = -1
+}}
+
+if ($exitCode -eq 0) {{
+    $preferredExe = Join-Path $installDir 'pixpress.exe'
+    $fallbackExe = Join-Path $installDir $fallbackExeName
+    if (Test-Path -LiteralPath $preferredExe) {{
+        Start-Process -FilePath $preferredExe -WorkingDirectory $installDir
+    }} elseif (Test-Path -LiteralPath $fallbackExe) {{
+        Start-Process -FilePath $fallbackExe -WorkingDirectory $installDir
+    }}
+}} else {{
+    Start-Process -FilePath $installer
+}}
+
+Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
+"#
+    )
+}
+
+#[cfg(windows)]
+fn spawn_windows_auto_installer(
+    kind: WindowsInstallerKind,
+    installer_path: &str,
+    install_dir: &str,
+    current_exe_name: &str,
+) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let script_content = build_windows_updater_script(
+        kind,
+        std::process::id(),
+        installer_path,
+        install_dir,
+        current_exe_name,
+    );
+
+    let script_path =
+        std::env::temp_dir().join(format!("pixpress-updater-{}.ps1", Uuid::new_v4().simple()));
+
+    // Write UTF-8 with BOM so Windows PowerShell 5.1 reliably decodes non-ASCII / Chinese paths.
+    let mut bytes = Vec::with_capacity(3 + script_content.len());
+    bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
+    bytes.extend_from_slice(script_content.as_bytes());
+    fs::write(&script_path, bytes)
+        .map_err(|e| format!("Failed to create updater helper script: {e}"))?;
+
+    Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+        ])
+        .arg(&script_path)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| {
+            let _ = fs::remove_file(&script_path);
+            format!("Failed to launch updater helper: {e}")
+        })?;
+
+    Ok(())
+}
+
+/// Automatically install a downloaded update into the current installation directory and relaunch
+/// (on installed Windows `.exe`/`.msi`), or fall back cleanly to opening the downloaded file.
+#[tauri::command]
+pub fn install_update(app: AppHandle, path: String) -> Result<UpdateInstallResult, String> {
+    let installer_path = resolve_existing_file_path(&path)?;
+
+    #[cfg(windows)]
+    {
+        let current_exe = std::env::current_exe()
+            .map_err(|e| format!("Failed to resolve current executable path: {e}"))?;
+        let canonical_exe = fs::canonicalize(&current_exe).unwrap_or(current_exe);
+        let normalized_exe = normalize_shell_open_path(&canonical_exe.to_string_lossy());
+        let exe_path = Path::new(&normalized_exe);
+
+        if let Some(install_dir_path) = exe_path.parent() {
+            if !is_dev_build_dir(install_dir_path) {
+                let ext = Path::new(&installer_path)
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .map(|s| s.to_ascii_lowercase());
+
+                let kind = match ext.as_deref() {
+                    Some("exe") => Some(WindowsInstallerKind::NsisExe),
+                    Some("msi") => Some(WindowsInstallerKind::Msi),
+                    _ => None,
+                };
+
+                if let Some(installer_kind) = kind {
+                    let install_dir =
+                        normalize_nsis_install_dir(&install_dir_path.to_string_lossy());
+                    let current_exe_name = exe_path
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("pixpress.exe");
+
+                    spawn_windows_auto_installer(
+                        installer_kind,
+                        &installer_path,
+                        &install_dir,
+                        current_exe_name,
+                    )?;
+
+                    // Exit cleanly shortly after returning the IPC response so the frontend receives
+                    // `UpdateInstallResult` before the process terminates.
+                    let app_handle = app.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(500));
+                        app_handle.exit(0);
+                    });
+
+                    return Ok(UpdateInstallResult {
+                        mode: "auto_install_and_relaunch".to_string(),
+                        install_dir: Some(install_dir),
+                        will_exit: true,
+                    });
+                }
+            }
+        }
+    }
 
     app.opener()
-        .open_path(open_target, None::<&str>)
-        .map_err(|e| format!("Failed to open downloaded file: {e}"))
+        .open_path(installer_path, None::<&str>)
+        .map_err(|e| format!("Failed to open downloaded update file: {e}"))?;
+
+    Ok(UpdateInstallResult {
+        mode: "opened_manually".to_string(),
+        install_dir: None,
+        will_exit: false,
+    })
 }
 
 #[cfg(test)]
@@ -748,6 +999,64 @@ mod tests {
             normalize_shell_open_path("/Users/alice/Downloads/PixPress.dmg"),
             "/Users/alice/Downloads/PixPress.dmg"
         );
+    }
+
+    #[test]
+    fn test_is_dev_build_dir() {
+        assert!(is_dev_build_dir(Path::new(r"E:\gmn\image-deal\src-tauri\target\debug")));
+        assert!(is_dev_build_dir(Path::new(r"E:\gmn\image-deal\src-tauri\target\release")));
+        assert!(is_dev_build_dir(Path::new(
+            r"E:\gmn\image-deal\src-tauri\target\x86_64-pc-windows-msvc\release"
+        )));
+        assert!(is_dev_build_dir(Path::new("/repo/src-tauri/target/debug")));
+        assert!(is_dev_build_dir(Path::new(
+            "/repo/src-tauri/target/aarch64-apple-darwin/release"
+        )));
+
+        assert!(!is_dev_build_dir(Path::new(r"E:\PixPress")));
+        assert!(!is_dev_build_dir(Path::new(
+            r"C:\Users\Foo\AppData\Local\PixPress"
+        )));
+        assert!(!is_dev_build_dir(Path::new(r"C:\Program Files\PixPress")));
+        assert!(!is_dev_build_dir(Path::new("/Applications/PixPress.app")));
+    }
+
+    #[test]
+    fn test_windows_updater_script_generation_and_escaping() {
+        let dir_with_specials = r"D:\User's Apps\图片压缩\PixPress\";
+        let installer = r"C:\Users\O'Brien\Downloads\PixPress_1.2.0_x64-setup.exe";
+
+        let nsis_script = build_windows_updater_script(
+            WindowsInstallerKind::NsisExe,
+            4242,
+            installer,
+            dir_with_specials,
+            "imagedeal.exe",
+        );
+
+        // Single quotes doubled cleanly for PowerShell literal safety
+        assert!(nsis_script.contains(r"$installDir = 'D:\User''s Apps\图片压缩\PixPress'"));
+        assert!(nsis_script.contains(r"$installer = 'C:\Users\O''Brien\Downloads\PixPress_1.2.0_x64-setup.exe'"));
+        assert!(nsis_script.contains("$parentPid = 4242"));
+        // NSIS /D= MUST be last parameter without surrounding quotes
+        assert!(nsis_script.contains("$psi.Arguments = '/S /D=' + $installDir"));
+        assert!(nsis_script.contains("$psi.UseShellExecute = $false"));
+        // Prefers pixpress.exe then falls back to previous exe name
+        assert!(nsis_script.contains("Join-Path $installDir 'pixpress.exe'"));
+        assert!(nsis_script.contains("$fallbackExeName = 'imagedeal.exe'"));
+        // Self-cleanup
+        assert!(nsis_script.contains("Remove-Item -LiteralPath $MyInvocation.MyCommand.Path"));
+
+        // MSI script uses msiexec /i "..." /passive
+        let msi_script = build_windows_updater_script(
+            WindowsInstallerKind::Msi,
+            777,
+            r"C:\Users\Alice\Downloads\PixPress_1.2.0_x64_en-US.msi",
+            r"E:\PixPress",
+            "pixpress.exe",
+        );
+        assert!(msi_script.contains("$psi.FileName = 'msiexec.exe'"));
+        assert!(msi_script.contains(r#"$psi.Arguments = '/i "' + $installer + '" /passive'"#));
     }
 
     #[test]

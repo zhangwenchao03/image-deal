@@ -141,6 +141,9 @@ export function SettingsModal({
   const formattedPublishedDate = formatPublishedDate(updateInfo?.publishedAt);
   const isCheckingUpdates = updateChecker.status === "checking";
   const isDownloading = updateChecker.downloadStatus === "downloading";
+  const isAutoInstalling =
+    updateChecker.installing ||
+    updateChecker.installResult?.mode === "auto_install_and_relaunch";
   const downloadPercent = updateChecker.downloadProgress?.percent ?? null;
 
   return (
@@ -326,7 +329,7 @@ export function SettingsModal({
 
               <button
                 type="button"
-                disabled={isCheckingUpdates || isDownloading}
+                disabled={isCheckingUpdates || isDownloading || updateChecker.installing}
                 onClick={() => void updateChecker.checkNow()}
                 className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
               >
@@ -497,9 +500,62 @@ export function SettingsModal({
                     </div>
                   )}
 
-                  {/* Download Completed State */}
+                  {/* Auto-Installing & Relaunching State */}
                   {updateChecker.downloadStatus === "done" &&
-                    updateChecker.downloadedFile && (
+                    updateChecker.downloadedFile &&
+                    isAutoInstalling && (
+                      <div className="space-y-2.5 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent-soft)] p-3">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                          <span>{u.installingAuto}</span>
+                        </div>
+                        {updateChecker.installResult?.installDir && (
+                          <div
+                            className="truncate font-mono-num text-[11px] text-[var(--text-secondary)]"
+                            title={updateChecker.installResult.installDir}
+                          >
+                            {fmt(u.installTargetDir, {
+                              dir: updateChecker.installResult.installDir,
+                            })}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void updateChecker.revealInstaller()}
+                              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                            >
+                              <FolderOpen className="h-3 w-3" />
+                              <span>{u.revealInFolder}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void updateChecker.openInstaller()}
+                              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                            >
+                              <Play className="h-3 w-3" />
+                              <span>{u.openManually}</span>
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void updateChecker.openUrl(updateInfo.releaseUrl)
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            <span>{u.viewOnGitHub}</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                  {/* Download Completed State (Manual Open / Auto-Install Fallback) */}
+                  {updateChecker.downloadStatus === "done" &&
+                    updateChecker.downloadedFile &&
+                    !isAutoInstalling && (
                       <div className="space-y-2.5 rounded-lg border border-[var(--success)]/30 bg-[var(--success-soft)] p-3">
                         <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--success)]">
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
@@ -512,6 +568,21 @@ export function SettingsModal({
                           {updateChecker.downloadedFile.fileName} ·{" "}
                           {formatBytes(updateChecker.downloadedFile.sizeBytes)}
                         </div>
+                        {updateChecker.installResult?.mode === "opened_manually" && (
+                          <div className="text-[11px] text-[var(--text-secondary)]">
+                            {u.openedManuallyNote}
+                          </div>
+                        )}
+                        {updateChecker.installError && (
+                          <div className="flex items-start gap-2 rounded-lg border border-[var(--danger)]/35 bg-[var(--danger-soft)] p-2 text-[11px] text-[var(--danger)]">
+                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span className="leading-snug">
+                              {fmt(u.installFailed, {
+                                error: updateChecker.installError,
+                              })}
+                            </span>
+                          </div>
+                        )}
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                           <div className="flex flex-wrap items-center gap-2">
                             <button

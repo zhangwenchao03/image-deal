@@ -3,10 +3,12 @@ import type {
   UpdateCheckResult,
   UpdateDownloadProgressEvent,
   UpdateDownloadResult,
+  UpdateInstallResult,
 } from "../types/ipc";
 import {
   checkForUpdates,
   downloadUpdate,
+  installUpdate,
   openDownloadedFile,
   openExternalUrl,
   revealInExplorer,
@@ -24,6 +26,9 @@ export interface UpdateCheckerState {
   downloadProgress: UpdateDownloadProgressEvent | null;
   downloadedFile: UpdateDownloadResult | null;
   downloadError: string | null;
+  installing: boolean;
+  installResult: UpdateInstallResult | null;
+  installError: string | null;
   actionError: string | null;
   checkNow: (options?: { silent?: boolean }) => Promise<void>;
   startDownload: () => Promise<void>;
@@ -44,6 +49,11 @@ export function useUpdateChecker(): UpdateCheckerState {
   const [downloadedFile, setDownloadedFile] =
     useState<UpdateDownloadResult | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  const [installing, setInstalling] = useState(false);
+  const [installResult, setInstallResult] =
+    useState<UpdateInstallResult | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const checkingRef = useRef(false);
@@ -95,6 +105,9 @@ export function useUpdateChecker(): UpdateCheckerState {
         setDownloadProgress(null);
         setDownloadedFile(null);
         setDownloadError(null);
+        setInstalling(false);
+        setInstallResult(null);
+        setInstallError(null);
       }
       setInfo(result);
       setStatus("checked");
@@ -135,6 +148,9 @@ export function useUpdateChecker(): UpdateCheckerState {
     downloadingRef.current = true;
     setDownloadStatus("downloading");
     setDownloadError(null);
+    setInstallError(null);
+    setInstallResult(null);
+    setInstalling(false);
     setActionError(null);
     setDownloadedFile(null);
     setDownloadProgress({
@@ -143,18 +159,34 @@ export function useUpdateChecker(): UpdateCheckerState {
       percent: 0,
     });
 
+    let downloaded: UpdateDownloadResult;
     try {
-      const res = await downloadUpdate(current.downloadUrl, current.assetName);
-      setDownloadedFile(res);
+      downloaded = await downloadUpdate(current.downloadUrl, current.assetName);
+      setDownloadedFile(downloaded);
       setDownloadProgress({
-        downloadedBytes: res.sizeBytes,
-        totalBytes: res.sizeBytes,
+        downloadedBytes: downloaded.sizeBytes,
+        totalBytes: downloaded.sizeBytes,
         percent: 100,
       });
       setDownloadStatus("done");
     } catch (err) {
       setDownloadStatus("error");
       setDownloadError(err instanceof Error ? err.message : String(err));
+      downloadingRef.current = false;
+      return;
+    }
+
+    // Automatically trigger in-place installation immediately after download completes
+    setInstalling(true);
+    try {
+      const result = await installUpdate(downloaded.filePath);
+      setInstallResult(result);
+      if (!result.willExit) {
+        setInstalling(false);
+      }
+    } catch (err) {
+      setInstallError(err instanceof Error ? err.message : String(err));
+      setInstalling(false);
     } finally {
       downloadingRef.current = false;
     }
@@ -190,6 +222,9 @@ export function useUpdateChecker(): UpdateCheckerState {
     downloadProgress,
     downloadedFile,
     downloadError,
+    installing,
+    installResult,
+    installError,
     actionError,
     checkNow,
     startDownload,
