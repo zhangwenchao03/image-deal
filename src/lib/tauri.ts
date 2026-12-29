@@ -814,21 +814,21 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
   }
   await new Promise((r) => setTimeout(r, 320));
   return {
-    currentVersion: "1.1.1",
-    latestVersion: "1.2.0",
+    currentVersion: "1.2.0",
+    latestVersion: "1.3.0",
     hasUpdate: true,
-    releaseName: "PixPress v1.2.0",
+    releaseName: "PixPress v1.3.0",
     releaseNotes: [
       "### What's New / 更新内容",
       "- 新增应用内 GitHub Release 版本检测与更新包下载进度条",
       "- 优化批量 AVIF / PNG 有损量化压缩吞吐性能",
       "- 修复高 DPI 缩放下对比视图的对齐精度问题",
     ].join("\n"),
-    releaseUrl: "https://github.com/zhangwenchao03/image-deal/releases/tag/v1.2.0",
+    releaseUrl: "https://github.com/zhangwenchao03/image-deal/releases/tag/v1.3.0",
     publishedAt: "2026-12-29T12:00:00Z",
     downloadUrl:
-      "https://github.com/zhangwenchao03/image-deal/releases/download/v1.2.0/PixPress_1.2.0_x64-setup.exe",
-    assetName: "PixPress_1.2.0_x64-setup.exe",
+      "https://github.com/zhangwenchao03/image-deal/releases/download/v1.3.0/PixPress_1.3.0_x64-setup.exe",
+    assetName: "PixPress_1.3.0_x64-setup.exe",
     assetSize: 3_586_048,
   };
 }
