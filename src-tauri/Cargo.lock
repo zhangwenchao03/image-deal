@@ -2008,6 +2008,7 @@ dependencies = [
  "img-parts",
  "kamadak-exif",
  "mozjpeg",
+ "native-tls",
  "oxipng",
  "ravif",
  "rayon",

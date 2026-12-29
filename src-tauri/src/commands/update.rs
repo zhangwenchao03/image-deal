@@ -2,8 +2,10 @@ use std::cmp::Ordering;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use native_tls::TlsConnector;
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_opener::OpenerExt;
@@ -297,13 +299,41 @@ fn user_agent() -> String {
     format!("ImageDeal/{}", env!("CARGO_PKG_VERSION"))
 }
 
+fn build_http_agent(
+    connect_timeout: Duration,
+    read_timeout: Option<Duration>,
+    total_timeout: Option<Duration>,
+    redirects: u32,
+) -> Result<ureq::Agent, String> {
+    let tls = TlsConnector::new()
+        .map_err(|e| format!("Failed to initialize OS TLS backend: {e}"))?;
+
+    let mut builder = ureq::AgentBuilder::new()
+        .tls_connector(Arc::new(tls))
+        .try_proxy_from_env(true)
+        .https_only(true)
+        .timeout_connect(connect_timeout)
+        .redirects(redirects);
+
+    if let Some(rt) = read_timeout {
+        builder = builder.timeout_read(rt);
+    }
+    if let Some(tt) = total_timeout {
+        builder = builder.timeout(tt);
+    }
+
+    Ok(builder.build())
+}
+
 fn check_for_updates_sync() -> Result<UpdateCheckResult, String> {
     let current_version = env!("CARGO_PKG_VERSION").to_string();
 
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(10))
-        .timeout(Duration::from_secs(15))
-        .build();
+    let agent = build_http_agent(
+        Duration::from_secs(10),
+        None,
+        Some(Duration::from_secs(15)),
+        5,
+    )?;
 
     let response = agent
         .get(GITHUB_LATEST_RELEASE_URL)
@@ -375,11 +405,12 @@ fn download_update_sync(
     let dest_path = download_dir.join(&safe_name);
     let part_path = download_dir.join(format!("{safe_name}.part.{}", Uuid::new_v4().simple()));
 
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(15))
-        .timeout_read(Duration::from_secs(30))
-        .redirects(10)
-        .build();
+    let agent = build_http_agent(
+        Duration::from_secs(15),
+        Some(Duration::from_secs(30)),
+        None,
+        10,
+    )?;
 
     let response = agent
         .get(url)
@@ -707,5 +738,33 @@ mod tests {
             normalize_shell_open_path("/Users/alice/Downloads/ImageDeal.dmg"),
             "/Users/alice/Downloads/ImageDeal.dmg"
         );
+    }
+
+    #[test]
+    fn test_build_http_agent_has_tls() {
+        let agent = build_http_agent(
+            Duration::from_secs(10),
+            None,
+            Some(Duration::from_secs(15)),
+            5,
+        );
+        assert!(agent.is_ok(), "Expected OS native-tls agent to initialize");
+    }
+
+    #[test]
+    #[ignore = "Live HTTPS smoke test against GitHub Releases API"]
+    fn test_live_github_latest_release() {
+        let res = check_for_updates_sync().expect("live HTTPS check_for_updates_sync should succeed");
+        println!(
+            "live check OK: current={}, latest={}, has_update={}, release_url={}, asset_name={:?}, download_url={:?}",
+            res.current_version,
+            res.latest_version,
+            res.has_update,
+            res.release_url,
+            res.asset_name,
+            res.download_url
+        );
+        assert!(!res.latest_version.is_empty());
+        assert!(res.release_url.starts_with("https://github.com/"));
     }
 }
