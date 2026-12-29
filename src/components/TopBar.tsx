@@ -15,6 +15,7 @@ interface TopBarProps {
   lifetimeStats: LifetimeStats;
   theme: ThemeMode;
   language: Language;
+  availableUpdateVersion?: string | null;
   onCycleTheme: () => void;
   onToggleLanguage: () => void;
   onOpenSettings: () => void;
@@ -24,6 +25,7 @@ export function TopBar({
   lifetimeStats,
   theme,
   language,
+  availableUpdateVersion,
   onCycleTheme,
   onToggleLanguage,
   onOpenSettings,
@@ -116,11 +118,31 @@ export function TopBar({
         <button
           type="button"
           onClick={onOpenSettings}
-          title={messages.topBar.settings}
-          aria-label={messages.topBar.settings}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] cursor-pointer"
+          title={
+            availableUpdateVersion
+              ? `${messages.topBar.settings} · ${fmt(messages.topBar.updateAvailable, {
+                  version: availableUpdateVersion,
+                })}`
+              : messages.topBar.settings
+          }
+          aria-label={
+            availableUpdateVersion
+              ? `${messages.topBar.settings} (${fmt(messages.topBar.updateAvailable, {
+                  version: availableUpdateVersion,
+                })})`
+              : messages.topBar.settings
+          }
+          className="relative inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] cursor-pointer"
         >
-          <Settings className="h-3.5 w-3.5" />
+          <span className="relative inline-flex items-center justify-center">
+            <Settings className="h-3.5 w-3.5" />
+            {availableUpdateVersion && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--bg-surface)]"
+              />
+            )}
+          </span>
           <span className="hidden md:inline">{messages.topBar.settings}</span>
         </button>
       </div>

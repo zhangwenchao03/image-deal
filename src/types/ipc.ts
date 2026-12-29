@@ -159,6 +159,31 @@ export interface SystemInfo {
   supportsContextMenu: boolean;
 }
 
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseName: string;
+  releaseNotes: string;
+  releaseUrl: string;
+  publishedAt: string | null;
+  downloadUrl: string | null;
+  assetName: string | null;
+  assetSize: number | null;
+}
+
+export interface UpdateDownloadProgressEvent {
+  downloadedBytes: number;
+  totalBytes: number | null;
+  percent: number | null;
+}
+
+export interface UpdateDownloadResult {
+  filePath: string;
+  fileName: string;
+  sizeBytes: number;
+}
+
 /** Exact Tauri IPC command names registered in `src-tauri/src/lib.rs`. */
 export const IPC_COMMANDS = {
   // Scanning & import
@@ -184,6 +209,12 @@ export const IPC_COMMANDS = {
   GET_CONTEXT_MENU_STATUS: "get_context_menu_status",
   REVEAL_IN_EXPLORER: "reveal_in_explorer",
   GET_SYSTEM_INFO: "get_system_info",
+
+  // Updates & external opening
+  CHECK_FOR_UPDATES: "check_for_updates",
+  DOWNLOAD_UPDATE: "download_update",
+  OPEN_EXTERNAL_URL: "open_external_url",
+  OPEN_DOWNLOADED_FILE: "open_downloaded_file",
 } as const;
 
 /** Exact Tauri event names emitted from Rust to the webview. */
@@ -194,6 +225,8 @@ export const IPC_EVENTS = {
   BATCH_COMPLETE: "batch:complete",
   /** Payload: `string[]` (file/folder paths from CLI args or Explorer context menu) */
   APP_OPEN_PATHS: "app:open-paths",
+  /** Payload: `UpdateDownloadProgressEvent` */
+  UPDATE_DOWNLOAD_PROGRESS: "update:download-progress",
 } as const;
 
 export const DEFAULT_COMPRESSION_CONFIG: CompressionConfig = {
@@ -249,4 +282,8 @@ export interface IpcCommandArgs {
   [IPC_COMMANDS.GET_CONTEXT_MENU_STATUS]: Record<string, never>;
   [IPC_COMMANDS.REVEAL_IN_EXPLORER]: { path: string };
   [IPC_COMMANDS.GET_SYSTEM_INFO]: Record<string, never>;
+  [IPC_COMMANDS.CHECK_FOR_UPDATES]: Record<string, never>;
+  [IPC_COMMANDS.DOWNLOAD_UPDATE]: { url: string; assetName: string };
+  [IPC_COMMANDS.OPEN_EXTERNAL_URL]: { url: string };
+  [IPC_COMMANDS.OPEN_DOWNLOADED_FILE]: { path: string };
 }

@@ -47,6 +47,7 @@ import {
   subscribeNativeDragDrop,
 } from "./lib/tauri";
 import { useTheme } from "./hooks/useTheme";
+import { useUpdateChecker } from "./hooks/useUpdateChecker";
 import { TopBar } from "./components/TopBar";
 import { QueuePanel } from "./components/QueuePanel";
 import { ConfigPanel } from "./components/ConfigPanel";
@@ -136,6 +137,7 @@ export default function App() {
   const folderInputRef = useRef<HTMLInputElement | null>(null);
 
   useTheme(settings.theme);
+  const updateChecker = useUpdateChecker();
 
   const messages = dictionaries[settings.language];
 
@@ -773,6 +775,11 @@ export default function App() {
           lifetimeStats={settings.lifetimeStats}
           theme={settings.theme}
           language={settings.language}
+          availableUpdateVersion={
+            updateChecker.info?.hasUpdate
+              ? updateChecker.info.latestVersion
+              : null
+          }
           onCycleTheme={handleCycleTheme}
           onToggleLanguage={handleToggleLanguage}
           onOpenSettings={() => setSettingsOpen(true)}
@@ -831,6 +838,7 @@ export default function App() {
           <SettingsModal
             settings={settings}
             systemInfo={systemInfo}
+            updateChecker={updateChecker}
             onUpdateSettings={updateSettings}
             onClose={() => setSettingsOpen(false)}
           />

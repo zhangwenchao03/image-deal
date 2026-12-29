@@ -19,6 +19,9 @@ import {
   type PreviewResult,
   type ScannedFile,
   type SystemInfo,
+  type UpdateCheckResult,
+  type UpdateDownloadProgressEvent,
+  type UpdateDownloadResult,
 } from "../types/ipc";
 
 export function isTauri(): boolean {
@@ -62,10 +65,12 @@ let webBatchCancelled = false;
 type ProgressListener = (payload: BatchProgressEvent) => void;
 type CompleteListener = (payload: BatchCompleteEvent) => void;
 type OpenPathsListener = (payload: string[]) => void;
+type UpdateProgressListener = (payload: UpdateDownloadProgressEvent) => void;
 
 const webProgressListeners = new Set<ProgressListener>();
 const webCompleteListeners = new Set<CompleteListener>();
 const webOpenPathsListeners = new Set<OpenPathsListener>();
+const webUpdateProgressListeners = new Set<UpdateProgressListener>();
 
 export function getBuiltinPresets(): CompressionPreset[] {
   return [
@@ -803,6 +808,71 @@ export async function getSystemInfo(): Promise<SystemInfo> {
   };
 }
 
+export async function checkForUpdates(): Promise<UpdateCheckResult> {
+  if (isTauri()) {
+    return invokeIpc(IPC_COMMANDS.CHECK_FOR_UPDATES);
+  }
+  await new Promise((r) => setTimeout(r, 320));
+  return {
+    currentVersion: "1.0.0",
+    latestVersion: "1.1.0",
+    hasUpdate: true,
+    releaseName: "ImageDeal v1.1.0",
+    releaseNotes: [
+      "### What's New / 更新内容",
+      "- 新增应用内 GitHub Release 版本检测与更新包下载进度条",
+      "- 优化批量 AVIF / PNG 有损量化压缩吞吐性能",
+      "- 修复高 DPI 缩放下对比视图的对齐精度问题",
+    ].join("\n"),
+    releaseUrl: "https://github.com/zhangwenchao03/image-deal/releases/tag/v1.1.0",
+    publishedAt: "2026-12-29T12:00:00Z",
+    downloadUrl:
+      "https://github.com/zhangwenchao03/image-deal/releases/download/v1.1.0/ImageDeal_1.1.0_x64-setup.exe",
+    assetName: "ImageDeal_1.1.0_x64-setup.exe",
+    assetSize: 3_586_048,
+  };
+}
+
+export async function downloadUpdate(
+  url: string,
+  assetName: string,
+): Promise<UpdateDownloadResult> {
+  if (isTauri()) {
+    return invokeIpc(IPC_COMMANDS.DOWNLOAD_UPDATE, { url, assetName });
+  }
+  const totalBytes = 3_586_048;
+  const steps = 10;
+  for (let i = 1; i <= steps; i += 1) {
+    await new Promise((r) => setTimeout(r, 110));
+    const downloadedBytes = Math.round((totalBytes * i) / steps);
+    const percent = Math.round((i / steps) * 1000) / 10;
+    for (const cb of webUpdateProgressListeners) {
+      cb({ downloadedBytes, totalBytes, percent });
+    }
+  }
+  return {
+    filePath: `C:\\Users\\Demo\\Downloads\\${assetName}`,
+    fileName: assetName,
+    sizeBytes: totalBytes,
+  };
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (isTauri()) {
+    return invokeIpc(IPC_COMMANDS.OPEN_EXTERNAL_URL, { url });
+  }
+  if (typeof window !== "undefined") {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
+export async function openDownloadedFile(path: string): Promise<void> {
+  if (isTauri()) {
+    return invokeIpc(IPC_COMMANDS.OPEN_DOWNLOADED_FILE, { path });
+  }
+  // No-op in browser preview mode.
+}
+
 // ============================================================================
 // Native Dialogs (with Browser fallback)
 // ============================================================================
@@ -886,6 +956,23 @@ export async function subscribeAppOpenPaths(
   webOpenPathsListeners.add(handler);
   return () => {
     webOpenPathsListeners.delete(handler);
+  };
+}
+
+export async function subscribeUpdateDownloadProgress(
+  handler: (event: UpdateDownloadProgressEvent) => void,
+): Promise<UnlistenFn> {
+  if (isTauri()) {
+    return listen<UpdateDownloadProgressEvent>(
+      IPC_EVENTS.UPDATE_DOWNLOAD_PROGRESS,
+      (e) => {
+        handler(e.payload);
+      },
+    );
+  }
+  webUpdateProgressListeners.add(handler);
+  return () => {
+    webUpdateProgressListeners.delete(handler);
   };
 }
 

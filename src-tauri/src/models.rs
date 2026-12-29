@@ -5,6 +5,7 @@ pub mod events {
     pub const BATCH_PROGRESS: &str = "batch:progress";
     pub const BATCH_COMPLETE: &str = "batch:complete";
     pub const APP_OPEN_PATHS: &str = "app:open-paths";
+    pub const UPDATE_DOWNLOAD_PROGRESS: &str = "update:download-progress";
 }
 
 /// Built-in preset ID constants matching `BUILTIN_PRESET_IDS` in `src/types/ipc.ts`.
@@ -334,4 +335,35 @@ pub struct SystemInfo {
     pub default_concurrency: u32,
     pub platform: String,
     pub supports_context_menu: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheckResult {
+    pub current_version: String,
+    pub latest_version: String,
+    pub has_update: bool,
+    pub release_name: String,
+    pub release_notes: String,
+    pub release_url: String,
+    pub published_at: Option<String>,
+    pub download_url: Option<String>,
+    pub asset_name: Option<String>,
+    pub asset_size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDownloadProgressEvent {
+    pub downloaded_bytes: u64,
+    pub total_bytes: Option<u64>,
+    pub percent: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDownloadResult {
+    pub file_path: String,
+    pub file_name: String,
+    pub size_bytes: u64,
 }

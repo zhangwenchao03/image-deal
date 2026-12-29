@@ -56,6 +56,10 @@ pub fn run() {
             commands::system::get_context_menu_status,
             commands::system::reveal_in_explorer,
             commands::system::get_system_info,
+            commands::update::check_for_updates,
+            commands::update::download_update,
+            commands::update::open_external_url,
+            commands::update::open_downloaded_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ImageDeal application");
