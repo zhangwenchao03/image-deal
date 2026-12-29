@@ -814,7 +814,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
   }
   await new Promise((r) => setTimeout(r, 320));
   return {
-    currentVersion: "1.1.0",
+    currentVersion: "1.1.1",
     latestVersion: "1.2.0",
     hasUpdate: true,
     releaseName: "ImageDeal v1.2.0",

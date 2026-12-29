@@ -1,6 +1,6 @@
 [package]
 name = "imagedeal"
-version = "1.1.0"
+version = "1.1.1"
 description = "ImageDeal — lightweight cross-platform batch image compressor"
 authors = ["ImageDeal"]
 edition = "2021"
