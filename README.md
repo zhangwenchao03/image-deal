@@ -107,3 +107,27 @@ cargo test
 # 前端 TypeScript 类型检查与构建验证
 npm run build
 ```
+
+---
+
+## 自动发布 / Automated Releases (GitHub Actions)
+
+本项目已配置 GitHub Actions 自动化工作流（`.github/workflows/ci.yml` 与 `.github/workflows/release.yml`）：
+
+- **持续集成（CI）**：每次推送或向 `main` 提交 PR 时，自动在 Windows 与 macOS 上执行 `npm ci`、`npm run build`、`cargo check --all-targets` 与 `cargo test`。
+- **自动构建与发布（Release）**：支持通过推送版本标签或手动触发，自动验证并跨平台构建 **Windows x64（NSIS / MSI / Portable ZIP）** 与 **macOS（Apple Silicon & Intel `.dmg`）** 安装包并发布到 GitHub Releases。
+
+### 方式一：推送版本标签自动发布（推荐）
+
+```bash
+# 更新版本号并提交后，创建并推送以 v 开头的标签
+git tag -a v1.0.1 -m "ImageDeal v1.0.1"
+git push origin v1.0.1
+```
+
+### 方式二：GitHub 页面手动触发
+
+在仓库页面进入 **Actions → Release → Run workflow**：
+- **tag**（可选）：指定发布标签（如 `v1.0.1`），留空则自动读取 `package.json` 中的版本号生成 `v<version>`。
+- **draft** / **prerelease**（可选）：按需勾选草稿发布或预发布标记。
+

@@ -1,0 +1,203 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.1; leave empty to use v<version> from package.json)"
+        required: false
+        type: string
+      draft:
+        description: "Publish as a draft release"
+        required: false
+        default: false
+        type: boolean
+      prerelease:
+        description: "Mark as a prerelease"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify & Prepare Release
+    runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.prepare.outputs.tag }}
+      draft: ${{ steps.prepare.outputs.draft }}
+      prerelease: ${{ steps.prepare.outputs.prerelease }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare release metadata
+        id: prepare
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if ($env:EVENT_NAME -eq "push") {
+            $tag = $env:REF_NAME.Trim()
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
+            $tag = $env:INPUT_TAG.Trim()
+          } else {
+            $pkg = Get-Content -Path "package.json" -Raw | ConvertFrom-Json
+            $tag = "v$($pkg.version)"
+          }
+
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            throw "Could not determine release tag."
+          }
+
+          $draft = if ($env:EVENT_NAME -eq "workflow_dispatch" -and $env:INPUT_DRAFT -eq "true") {
+            "true"
+          } else {
+            "false"
+          }
+
+          $prerelease = if ($env:EVENT_NAME -eq "workflow_dispatch" -and $env:INPUT_PRERELEASE -eq "true") {
+            "true"
+          } elseif ($tag -match "-") {
+            "true"
+          } else {
+            "false"
+          }
+
+          Write-Output "Resolved release tag: $tag (draft=$draft, prerelease=$prerelease)"
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "draft=$draft" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$prerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Run Rust tests
+        working-directory: src-tauri
+        run: cargo test
+
+  publish:
+    name: Build & Publish (${{ matrix.label }})
+    needs: verify
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            platform: windows-latest
+            target: x86_64-pc-windows-msvc
+          - label: macOS Apple Silicon
+            platform: macos-latest
+            target: aarch64-apple-darwin
+          - label: macOS Intel
+            platform: macos-latest
+            target: x86_64-apple-darwin
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+          key: ${{ matrix.target }}
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build and upload Tauri bundles
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ needs.verify.outputs.tag }}
+          releaseName: ImageDeal ${{ needs.verify.outputs.tag }}
+          releaseBody: |
+            ## ImageDeal ${{ needs.verify.outputs.tag }}
+
+            轻量级跨平台桌面批量图片压缩与格式转换工具 · Lightweight cross-platform desktop batch image compressor built with Tauri 2, React 19, and Rust.
+
+            ### 下载说明 / Downloads
+            - **Windows (x64)**:
+              - `*-setup.exe`: NSIS 安装包（推荐 / Recommended）
+              - `*.msi`: Windows Installer 安装包
+              - `ImageDeal-${{ needs.verify.outputs.tag }}-windows-x64-portable.zip`: 绿色便携版（解压即用 / Portable, no installation required）
+            - **macOS**:
+              - `*aarch64*.dmg`: Apple Silicon (M1/M2/M3/M4)
+              - `*x64*.dmg`: Intel Mac
+
+            请根据您的系统架构选择对应安装包下载。
+          releaseDraft: ${{ needs.verify.outputs.draft == 'true' }}
+          prerelease: ${{ needs.verify.outputs.prerelease == 'true' }}
+          args: --target ${{ matrix.target }}
+
+      - name: Package and upload Windows portable zip
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.verify.outputs.tag }}
+          TARGET_TRIPLE: ${{ matrix.target }}
+        run: |
+          $exeCandidates = @(
+            "src-tauri/target/$env:TARGET_TRIPLE/release/imagedeal.exe",
+            "src-tauri/target/release/imagedeal.exe"
+          )
+          $exePath = $exeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exePath) {
+            throw "Could not locate built imagedeal.exe in: $($exeCandidates -join ', ')"
+          }
+
+          $stageDir = Join-Path $env:RUNNER_TEMP "imagedeal-portable"
+          if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+          New-Item -ItemType Directory -Path $stageDir | Out-Null
+
+          Copy-Item -Path $exePath -Destination (Join-Path $stageDir "imagedeal.exe")
+          Copy-Item -Path "README.md" -Destination (Join-Path $stageDir "README.md")
+
+          $zipName = "ImageDeal-$($env:TAG_NAME)-windows-x64-portable.zip"
+          $zipPath = Join-Path $env:RUNNER_TEMP $zipName
+          if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+
+          Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -Force
+          gh release upload "$env:TAG_NAME" "$zipPath" --repo "$env:GITHUB_REPOSITORY" --clobber
