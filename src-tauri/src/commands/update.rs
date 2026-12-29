@@ -296,7 +296,7 @@ pub fn sanitize_asset_filename(raw_name: &str) -> Result<String, String> {
 }
 
 fn user_agent() -> String {
-    format!("ImageDeal/{}", env!("CARGO_PKG_VERSION"))
+    format!("PixPress/{}", env!("CARGO_PKG_VERSION"))
 }
 
 fn build_http_agent(
@@ -382,7 +382,7 @@ fn check_for_updates_sync() -> Result<UpdateCheckResult, String> {
     })
 }
 
-/// Check GitHub Releases (`releases/latest`) for a newer version of ImageDeal.
+/// Check GitHub Releases (`releases/latest`) for a newer version of PixPress.
 #[tauri::command]
 pub async fn check_for_updates() -> Result<UpdateCheckResult, String> {
     tauri::async_runtime::spawn_blocking(check_for_updates_sync)
@@ -619,57 +619,67 @@ mod tests {
     fn test_asset_selection_windows() {
         let all_win = vec![
             asset("SHA256SUMS.txt"),
-            asset("ImageDeal-v1.1.0-windows-x64-portable.zip"),
+            asset("PixPress-v1.2.0-windows-x64-portable.zip"),
+            asset("PixPress_1.2.0_x64_en-US.msi"),
+            asset("PixPress_1.2.0_x64-setup.exe"),
+        ];
+        assert_eq!(
+            select_best_asset(&all_win, "windows", "x86_64").map(|a| a.name.as_str()),
+            Some("PixPress_1.2.0_x64-setup.exe")
+        );
+
+        // Legacy ImageDeal release assets remain cleanly selectable
+        let legacy_win = vec![
             asset("ImageDeal_1.1.0_x64_en-US.msi"),
             asset("ImageDeal_1.1.0_x64-setup.exe"),
         ];
         assert_eq!(
-            select_best_asset(&all_win, "windows", "x86_64").map(|a| a.name.as_str()),
+            select_best_asset(&legacy_win, "windows", "x86_64").map(|a| a.name.as_str()),
             Some("ImageDeal_1.1.0_x64-setup.exe")
         );
 
         // Fallback to MSI when no .exe exists
         let msi_and_zip = vec![
-            asset("ImageDeal-v1.1.0-windows-x64-portable.zip"),
-            asset("ImageDeal_1.1.0_x64_en-US.msi"),
+            asset("PixPress-v1.2.0-windows-x64-portable.zip"),
+            asset("PixPress_1.2.0_x64_en-US.msi"),
         ];
         assert_eq!(
             select_best_asset(&msi_and_zip, "windows", "x86_64").map(|a| a.name.as_str()),
-            Some("ImageDeal_1.1.0_x64_en-US.msi")
+            Some("PixPress_1.2.0_x64_en-US.msi")
         );
 
         // Fallback to Windows portable zip
         let zip_only = vec![
             asset("SHA256SUMS.txt"),
-            asset("ImageDeal-v1.1.0-windows-x64-portable.zip"),
+            asset("PixPress-v1.2.0-windows-x64-portable.zip"),
         ];
         assert_eq!(
             select_best_asset(&zip_only, "windows", "x86_64").map(|a| a.name.as_str()),
-            Some("ImageDeal-v1.1.0-windows-x64-portable.zip")
+            Some("PixPress-v1.2.0-windows-x64-portable.zip")
         );
     }
 
     #[test]
     fn test_asset_selection_macos_and_fallback() {
         let mac_assets = vec![
-            asset("ImageDeal_1.1.0_x64-setup.exe"),
-            asset("ImageDeal_1.1.0_x64.dmg"),
-            asset("ImageDeal_1.1.0_aarch64.dmg"),
+            asset("PixPress_1.2.0_x64-setup.exe"),
+            asset("PixPress_1.2.0_x64.dmg"),
+            asset("PixPress_1.2.0_aarch64.dmg"),
         ];
         assert_eq!(
             select_best_asset(&mac_assets, "macos", "aarch64").map(|a| a.name.as_str()),
-            Some("ImageDeal_1.1.0_aarch64.dmg")
+            Some("PixPress_1.2.0_aarch64.dmg")
         );
         assert_eq!(
             select_best_asset(&mac_assets, "macos", "x86_64").map(|a| a.name.as_str()),
-            Some("ImageDeal_1.1.0_x64.dmg")
+            Some("PixPress_1.2.0_x64.dmg")
         );
 
         // Fallback to any .dmg when arch-specific is absent
-        let single_dmg = vec![asset("ImageDeal_1.1.0_universal.dmg")];
+        let single_dmg = vec![asset("PixPress_1.2.0_universal.dmg")];
         assert_eq!(
             select_best_asset(&single_dmg, "macos", "aarch64").map(|a| a.name.as_str()),
-            Some("ImageDeal_1.1.0_universal.dmg")
+            Some("PixPress_1.2.0_universal.dmg")
         );
 
         // Unsupported OS returns None
@@ -678,9 +688,9 @@ mod tests {
 
     #[test]
     fn test_url_allowlist_and_filename_sanitization() {
-        // Allowed GitHub download URLs
+        // Allowed GitHub download URLs (repo remains zhangwenchao03/image-deal)
         assert!(validate_github_download_url(
-            "https://github.com/zhangwenchao03/image-deal/releases/download/v1.0/ImageDeal.exe"
+            "https://github.com/zhangwenchao03/image-deal/releases/download/v1.2.0/PixPress.exe"
         )
         .is_ok());
         assert!(validate_github_download_url(
@@ -703,12 +713,12 @@ mod tests {
 
         // Filename sanitization
         assert_eq!(
-            sanitize_asset_filename("ImageDeal_1.0.0_x64-setup.exe").unwrap(),
-            "ImageDeal_1.0.0_x64-setup.exe"
+            sanitize_asset_filename("PixPress_1.2.0_x64-setup.exe").unwrap(),
+            "PixPress_1.2.0_x64-setup.exe"
         );
         assert_eq!(
-            sanitize_asset_filename("dir/sub/ImageDeal.msi").unwrap(),
-            "ImageDeal.msi"
+            sanitize_asset_filename("dir/sub/PixPress.msi").unwrap(),
+            "PixPress.msi"
         );
         assert_eq!(
             sanitize_asset_filename("bad:name*?.exe").unwrap(),
@@ -723,20 +733,20 @@ mod tests {
     #[test]
     fn test_normalize_shell_open_path() {
         assert_eq!(
-            normalize_shell_open_path(r"\\?\C:\Users\Alice\Downloads\ImageDeal_1.0.0_x64-setup.exe"),
-            r"C:\Users\Alice\Downloads\ImageDeal_1.0.0_x64-setup.exe"
+            normalize_shell_open_path(r"\\?\C:\Users\Alice\Downloads\PixPress_1.2.0_x64-setup.exe"),
+            r"C:\Users\Alice\Downloads\PixPress_1.2.0_x64-setup.exe"
         );
         assert_eq!(
-            normalize_shell_open_path(r"\\?\UNC\fileserver\share\ImageDeal.msi"),
-            r"\\fileserver\share\ImageDeal.msi"
+            normalize_shell_open_path(r"\\?\UNC\fileserver\share\PixPress.msi"),
+            r"\\fileserver\share\PixPress.msi"
         );
         assert_eq!(
-            normalize_shell_open_path(r"C:\Users\Alice\Downloads\ImageDeal.exe"),
-            r"C:\Users\Alice\Downloads\ImageDeal.exe"
+            normalize_shell_open_path(r"C:\Users\Alice\Downloads\PixPress.exe"),
+            r"C:\Users\Alice\Downloads\PixPress.exe"
         );
         assert_eq!(
-            normalize_shell_open_path("/Users/alice/Downloads/ImageDeal.dmg"),
-            "/Users/alice/Downloads/ImageDeal.dmg"
+            normalize_shell_open_path("/Users/alice/Downloads/PixPress.dmg"),
+            "/Users/alice/Downloads/PixPress.dmg"
         );
     }
 

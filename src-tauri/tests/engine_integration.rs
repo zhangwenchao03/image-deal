@@ -8,24 +8,24 @@ use img_parts::jpeg::Jpeg;
 use img_parts::{Bytes, ImageEXIF, ImageICC};
 use uuid::Uuid;
 
-use imagedeal_lib::commands::scan::{import_clipboard_image_sync, scan_paths_sync};
-use imagedeal_lib::engine;
-use imagedeal_lib::engine::decode::{detect_format_from_bytes, probe_dimensions};
-use imagedeal_lib::engine::metadata::{
+use pixpress_lib::commands::scan::{import_clipboard_image_sync, scan_paths_sync};
+use pixpress_lib::engine;
+use pixpress_lib::engine::decode::{detect_format_from_bytes, probe_dimensions};
+use pixpress_lib::engine::metadata::{
     extract_metadata, parse_exif_orientation_from_raw, reset_exif_orientation_to_normal,
 };
-use imagedeal_lib::models::{
+use pixpress_lib::models::{
     builtin_preset_ids, AppSettings, BatchItemStatus, CompressionConfig, CompressionPreset,
     ImageFormat, Language, OutputMode, ResizeMode, ScannedFile, TargetFormat, ThemeMode,
 };
-use imagedeal_lib::storage;
+use pixpress_lib::storage;
 
 struct TempDirGuard(PathBuf);
 
 impl TempDirGuard {
     fn new(label: &str) -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "imagedeal_test_{}_{}",
+            "pixpress_test_{}_{}",
             label,
             Uuid::new_v4().simple()
         ));
@@ -615,11 +615,47 @@ fn test_presets_and_settings_persistence_roundtrip() {
     assert_eq!(final_settings.language, Language::En);
     assert_eq!(final_settings.lifetime_stats.total_files, 8);
     assert_eq!(final_settings.lifetime_stats.total_saved_bytes, 200_000);
+
+    // 3. One-time legacy ImageDeal -> PixPress config migration preserves user data without overwriting newer files
+    let legacy_dir = tmp.path().join("legacy_ImageDeal");
+    let new_dir = tmp.path().join("new_PixPress");
+    let mut legacy_settings = AppSettings::default();
+    legacy_settings.theme = ThemeMode::Light;
+    legacy_settings.language = Language::En;
+    storage::save_settings_in_dir(&legacy_dir, legacy_settings).expect("save legacy settings");
+    storage::record_batch_stats_in_dir(&legacy_dir, 12, 500_000);
+    storage::save_custom_preset_in_dir(
+        &legacy_dir,
+        CompressionPreset {
+            id: "custom-legacy".to_string(),
+            name: "Legacy Preset".to_string(),
+            is_builtin: false,
+            builtin_key: None,
+            config: CompressionConfig::default(),
+        },
+    )
+    .expect("save legacy preset");
+
+    storage::migrate_legacy_config_dirs(&new_dir, &legacy_dir);
+    let migrated_settings = storage::load_settings_in_dir(&new_dir);
+    assert_eq!(migrated_settings.theme, ThemeMode::Light);
+    assert_eq!(migrated_settings.language, Language::En);
+    assert_eq!(migrated_settings.lifetime_stats.total_files, 12);
+    assert_eq!(migrated_settings.lifetime_stats.total_saved_bytes, 500_000);
+    let migrated_presets = storage::load_all_presets_in_dir(&new_dir);
+    assert!(migrated_presets.iter().any(|p| p.id == "custom-legacy"));
+
+    // Subsequent migration does not overwrite newer PixPress settings
+    let mut updated_new = migrated_settings;
+    updated_new.theme = ThemeMode::Dark;
+    storage::save_settings_in_dir(&new_dir, updated_new).expect("update new settings");
+    storage::migrate_legacy_config_dirs(&new_dir, &legacy_dir);
+    assert_eq!(storage::load_settings_in_dir(&new_dir).theme, ThemeMode::Dark);
 }
 
 #[test]
 fn test_all_exif_orientations_and_big_endian_reset() {
-    use imagedeal_lib::engine::metadata::apply_exif_orientation;
+    use pixpress_lib::engine::metadata::apply_exif_orientation;
 
     // 4x2 asymmetric image with distinct pixel at (0, 0) = Red
     let mut img = RgbImage::from_pixel(4, 2, Rgb([10, 20, 30]));

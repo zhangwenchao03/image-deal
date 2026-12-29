@@ -55,8 +55,8 @@ export function getThumbnailUrl(path: string, fallbackPreviewUrl?: string): stri
 // Web-mode realistic mock store (active ONLY when running outside Tauri)
 // ============================================================================
 
-const WEB_SETTINGS_KEY = "imagedeal:web:settings:v1";
-const WEB_PRESETS_KEY = "imagedeal:web:presets:v1";
+const WEB_SETTINGS_KEY = "pixpress:web:settings:v1";
+const WEB_PRESETS_KEY = "pixpress:web:presets:v1";
 
 const webFilePreviewMap = new Map<string, string>();
 const webFileMetaMap = new Map<string, ScannedFile>();
@@ -817,7 +817,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
     currentVersion: "1.1.1",
     latestVersion: "1.2.0",
     hasUpdate: true,
-    releaseName: "ImageDeal v1.2.0",
+    releaseName: "PixPress v1.2.0",
     releaseNotes: [
       "### What's New / 更新内容",
       "- 新增应用内 GitHub Release 版本检测与更新包下载进度条",
@@ -827,8 +827,8 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
     releaseUrl: "https://github.com/zhangwenchao03/image-deal/releases/tag/v1.2.0",
     publishedAt: "2026-12-29T12:00:00Z",
     downloadUrl:
-      "https://github.com/zhangwenchao03/image-deal/releases/download/v1.2.0/ImageDeal_1.2.0_x64-setup.exe",
-    assetName: "ImageDeal_1.2.0_x64-setup.exe",
+      "https://github.com/zhangwenchao03/image-deal/releases/download/v1.2.0/PixPress_1.2.0_x64-setup.exe",
+    assetName: "PixPress_1.2.0_x64-setup.exe",
     assetSize: 3_586_048,
   };
 }
@@ -903,7 +903,7 @@ export async function pickFolderPathsNative(): Promise<string[]> {
 
 export async function pickOutputDirectory(): Promise<string | null> {
   if (!isTauri()) {
-    return "C:/Users/Demo/Pictures/ImageDeal_Output";
+    return "C:/Users/Demo/Pictures/PixPress_Output";
   }
   const selected = await openDialog({
     multiple: false,

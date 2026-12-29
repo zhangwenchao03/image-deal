@@ -177,7 +177,7 @@ pub fn write_compressed_output(
 
     // Write to a sibling temporary file first so we never corrupt or lose files on failure.
     let tmp_name = format!(
-        ".imagedeal_tmp_{}.tmp",
+        ".pixpress_tmp_{}.tmp",
         Uuid::new_v4().simple()
     );
     let tmp_path = dest_path

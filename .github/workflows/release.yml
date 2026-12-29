@@ -151,9 +151,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ needs.verify.outputs.tag }}
-          releaseName: ImageDeal ${{ needs.verify.outputs.tag }}
+          releaseName: PixPress ${{ needs.verify.outputs.tag }}
           releaseBody: |
-            ## ImageDeal ${{ needs.verify.outputs.tag }}
+            ## PixPress ${{ needs.verify.outputs.tag }}
 
             轻量级跨平台桌面批量图片压缩与格式转换工具 · Lightweight cross-platform desktop batch image compressor built with Tauri 2, React 19, and Rust.
 
@@ -161,7 +161,7 @@ jobs:
             - **Windows (x64)**:
               - `*-setup.exe`: NSIS 安装包（推荐 / Recommended）
               - `*.msi`: Windows Installer 安装包
-              - `ImageDeal-${{ needs.verify.outputs.tag }}-windows-x64-portable.zip`: 绿色便携版（解压即用 / Portable, no installation required）
+              - `PixPress-${{ needs.verify.outputs.tag }}-windows-x64-portable.zip`: 绿色便携版（解压即用 / Portable, no installation required）
             - **macOS**:
               - `*aarch64*.dmg`: Apple Silicon (M1/M2/M3/M4)
               - `*x64*.dmg`: Intel Mac
@@ -180,22 +180,22 @@ jobs:
           TARGET_TRIPLE: ${{ matrix.target }}
         run: |
           $exeCandidates = @(
-            "src-tauri/target/$env:TARGET_TRIPLE/release/imagedeal.exe",
-            "src-tauri/target/release/imagedeal.exe"
+            "src-tauri/target/$env:TARGET_TRIPLE/release/pixpress.exe",
+            "src-tauri/target/release/pixpress.exe"
           )
           $exePath = $exeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $exePath) {
-            throw "Could not locate built imagedeal.exe in: $($exeCandidates -join ', ')"
+            throw "Could not locate built pixpress.exe in: $($exeCandidates -join ', ')"
           }
 
-          $stageDir = Join-Path $env:RUNNER_TEMP "imagedeal-portable"
+          $stageDir = Join-Path $env:RUNNER_TEMP "pixpress-portable"
           if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
           New-Item -ItemType Directory -Path $stageDir | Out-Null
 
-          Copy-Item -Path $exePath -Destination (Join-Path $stageDir "imagedeal.exe")
+          Copy-Item -Path $exePath -Destination (Join-Path $stageDir "pixpress.exe")
           Copy-Item -Path "README.md" -Destination (Join-Path $stageDir "README.md")
 
-          $zipName = "ImageDeal-$($env:TAG_NAME)-windows-x64-portable.zip"
+          $zipName = "PixPress-$($env:TAG_NAME)-windows-x64-portable.zip"
           $zipPath = Join-Path $env:RUNNER_TEMP $zipName
           if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
 

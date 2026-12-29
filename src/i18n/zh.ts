@@ -1,6 +1,6 @@
 export const zh = {
   app: {
-    name: "ImageDeal",
+    name: "PixPress",
     tagline: "本地批量图片压缩工具",
     webPreviewMode: "浏览器预览模式",
   },
@@ -162,8 +162,8 @@ export const zh = {
     autoCompressHint: "拖入、选择或粘贴图片后立即开始批量压缩",
     systemIntegration: "系统集成",
     contextMenu: "资源管理器右键菜单",
-    contextMenuEnabledDesc: "已启用「使用 ImageDeal 压缩」右键菜单",
-    contextMenuDisabledDesc: "在文件夹或图片上右键直接发送到 ImageDeal",
+    contextMenuEnabledDesc: "已启用「用 PixPress 压缩」右键菜单",
+    contextMenuDisabledDesc: "在文件夹或图片上右键直接发送到 PixPress",
     contextMenuWindowsNote: "写入当前用户 HKCU 注册表，无需管理员权限。",
     contextMenuUnsupported: "当前平台暂不支持系统右键菜单集成。",
     contextMenuToggleError: "修改右键菜单状态失败：{error}",

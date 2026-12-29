@@ -1,14 +1,14 @@
 [package]
-name = "imagedeal"
+name = "pixpress"
 version = "1.1.1"
-description = "ImageDeal — lightweight cross-platform batch image compressor"
-authors = ["ImageDeal"]
+description = "PixPress — lightweight cross-platform batch image compressor"
+authors = ["PixPress"]
 edition = "2021"
 rust-version = "1.96"
 resolver = "3"
 
 [lib]
-name = "imagedeal_lib"
+name = "pixpress_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

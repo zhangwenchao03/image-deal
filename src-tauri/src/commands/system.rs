@@ -9,7 +9,9 @@ mod win_context_menu {
     use winreg::enums::HKEY_CURRENT_USER;
     use winreg::RegKey;
 
-    const MENU_LABEL: &str = "用 ImageDeal 压缩";
+    const SHELL_KEY_NAME: &str = "PixPress";
+    const LEGACY_SHELL_KEY_NAME: &str = "ImageDeal";
+    const MENU_LABEL: &str = "用 PixPress 压缩";
     const IMAGE_EXTENSIONS: &[&str] = &[".jpg", ".jpeg", ".png", ".webp", ".avif"];
 
     fn current_exe_string() -> Result<String, String> {
@@ -18,32 +20,48 @@ mod win_context_menu {
         Ok(exe.to_string_lossy().into_owned())
     }
 
-    fn shell_key_paths() -> Vec<(String, &'static str)> {
+    fn shell_key_paths_for(key_name: &str) -> Vec<(String, &'static str)> {
         let mut keys = Vec::with_capacity(IMAGE_EXTENSIONS.len() + 2);
         for ext in IMAGE_EXTENSIONS {
             keys.push((
-                format!("Software\\Classes\\SystemFileAssociations\\{ext}\\shell\\ImageDeal"),
+                format!("Software\\Classes\\SystemFileAssociations\\{ext}\\shell\\{key_name}"),
                 "%1",
             ));
         }
         keys.push((
-            "Software\\Classes\\Directory\\shell\\ImageDeal".to_string(),
+            format!("Software\\Classes\\Directory\\shell\\{key_name}"),
             "%1",
         ));
         keys.push((
-            "Software\\Classes\\Directory\\Background\\shell\\ImageDeal".to_string(),
+            format!("Software\\Classes\\Directory\\Background\\shell\\{key_name}"),
             "%V",
         ));
         keys
     }
 
+    fn delete_shell_keys(hkcu: &RegKey, key_name: &str) -> Result<(), String> {
+        for (shell_path, _) in shell_key_paths_for(key_name) {
+            match hkcu.delete_subkey_all(&shell_path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == ErrorKind::NotFound => {}
+                Err(e) => {
+                    return Err(format!("Failed to delete registry key `{shell_path}`: {e}"))
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn set_enabled(enabled: bool) -> Result<bool, String> {
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        // Always clean up legacy ImageDeal context-menu entries so upgrading users never see duplicates.
+        delete_shell_keys(&hkcu, LEGACY_SHELL_KEY_NAME)?;
+
         if enabled {
             let exe = current_exe_string()?;
             let icon_value = format!("{exe},0");
 
-            for (shell_path, arg_placeholder) in shell_key_paths() {
+            for (shell_path, arg_placeholder) in shell_key_paths_for(SHELL_KEY_NAME) {
                 let (shell_key, _) = hkcu
                     .create_subkey(&shell_path)
                     .map_err(|e| format!("Failed to create registry key `{shell_path}`: {e}"))?;
@@ -65,15 +83,7 @@ mod win_context_menu {
             }
             Ok(true)
         } else {
-            for (shell_path, _) in shell_key_paths() {
-                match hkcu.delete_subkey_all(&shell_path) {
-                    Ok(()) => {}
-                    Err(e) if e.kind() == ErrorKind::NotFound => {}
-                    Err(e) => {
-                        return Err(format!("Failed to delete registry key `{shell_path}`: {e}"))
-                    }
-                }
-            }
+            delete_shell_keys(&hkcu, SHELL_KEY_NAME)?;
             Ok(false)
         }
     }
@@ -83,7 +93,7 @@ mod win_context_menu {
         let exe = current_exe_string()?;
         let exe_lower = exe.to_ascii_lowercase();
 
-        for (shell_path, arg_placeholder) in shell_key_paths() {
+        for (shell_path, arg_placeholder) in shell_key_paths_for(SHELL_KEY_NAME) {
             let cmd_path = format!("{shell_path}\\command");
             let Ok(cmd_key) = hkcu.open_subkey(&cmd_path) else {
                 return Ok(false);

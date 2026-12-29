@@ -9,7 +9,8 @@ use crate::models::{
     builtin_preset_ids, builtin_presets, AppSettings, CompressionPreset, LifetimeStats,
 };
 
-const APP_DIR_NAME: &str = "ImageDeal";
+const APP_DIR_NAME: &str = "PixPress";
+const LEGACY_APP_DIR_NAME: &str = "ImageDeal";
 const PRESETS_FILE: &str = "presets.json";
 const SETTINGS_FILE: &str = "settings.json";
 
@@ -22,11 +23,30 @@ fn lock_storage() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Return the default configuration directory (`dirs::config_dir()/ImageDeal`).
+/// One-time migration: if a config file is missing under `new_dir` (`PixPress`)
+/// while a legacy file exists under `legacy_dir` (`ImageDeal`), copy it over seamlessly.
+pub fn migrate_legacy_config_dirs(new_dir: &Path, legacy_dir: &Path) {
+    for file_name in [PRESETS_FILE, SETTINGS_FILE] {
+        let new_file = new_dir.join(file_name);
+        let legacy_file = legacy_dir.join(file_name);
+        if !new_file.exists() && legacy_file.is_file() {
+            if fs::create_dir_all(new_dir).is_ok() {
+                let _ = fs::copy(&legacy_file, &new_file);
+            }
+        }
+    }
+}
+
+/// Return the default configuration directory (`dirs::config_dir()/PixPress`),
+/// migrating legacy `ImageDeal` config files on first access if present.
 pub fn app_config_dir() -> Result<PathBuf, String> {
     let base = dirs::config_dir()
         .ok_or_else(|| "Unable to determine OS configuration directory".to_string())?;
-    Ok(base.join(APP_DIR_NAME))
+    let new_dir = base.join(APP_DIR_NAME);
+    let legacy_dir = base.join(LEGACY_APP_DIR_NAME);
+    let _guard = lock_storage();
+    migrate_legacy_config_dirs(&new_dir, &legacy_dir);
+    Ok(new_dir)
 }
 
 fn read_json_or_default<T: DeserializeOwned + Default>(path: &Path) -> T {

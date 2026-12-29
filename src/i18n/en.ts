@@ -2,7 +2,7 @@ import type { Messages } from "./zh";
 
 export const en: Messages = {
   app: {
-    name: "ImageDeal",
+    name: "PixPress",
     tagline: "Local Batch Image Compressor",
     webPreviewMode: "Browser Preview Mode",
   },
@@ -164,8 +164,8 @@ export const en: Messages = {
     autoCompressHint: "Immediately compress images after dropping, picking, or pasting",
     systemIntegration: "System Integration",
     contextMenu: "Explorer Context Menu",
-    contextMenuEnabledDesc: "Enabled \"Compress with ImageDeal\" in context menu",
-    contextMenuDisabledDesc: "Right-click images or folders to send directly to ImageDeal",
+    contextMenuEnabledDesc: "Enabled \"Compress with PixPress\" in context menu",
+    contextMenuDisabledDesc: "Right-click images or folders to send directly to PixPress",
     contextMenuWindowsNote: "Writes to current-user HKCU registry — no admin rights required.",
     contextMenuUnsupported: "Context menu integration is not supported on this platform.",
     contextMenuToggleError: "Failed to update context menu: {error}",

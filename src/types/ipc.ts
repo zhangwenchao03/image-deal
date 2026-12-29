@@ -1,5 +1,5 @@
 /**
- * Authoritative Frontend <-> Backend IPC contract for ImageDeal.
+ * Authoritative Frontend <-> Backend IPC contract for PixPress.
  * Mirrors `src-tauri/src/models.rs` (serde `rename_all = "camelCase"`).
  */
 

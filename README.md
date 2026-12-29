@@ -1,8 +1,12 @@
-# ImageDeal
+<p align="center">
+  <img src="src-tauri/icons/app-icon.svg" width="96" height="96" alt="PixPress Icon" />
+</p>
+
+# PixPress
 
 > 轻量级跨平台桌面批量图片压缩与格式转换工具 · Lightweight cross-platform desktop batch image compressor built with Tauri 2, React, and Rust.
 
-ImageDeal 是一款基于 **Tauri 2 + React 19 + Rust** 构建的本地桌面端批量图片处理工具，专注高压缩率、高画质保留与极致交互体验。所有处理均在本地并行执行，无需上传云端，兼顾隐私安全与处理速度。
+PixPress（原名 ImageDeal，仓库 [`zhangwenchao03/image-deal`](https://github.com/zhangwenchao03/image-deal)）是一款基于 **Tauri 2 + React 19 + Rust** 构建的本地桌面端批量图片处理工具，专注高压缩率、高画质保留与极致交互体验。所有处理均在本地并行执行，无需上传云端，兼顾隐私安全与处理速度。
 
 ---
 
@@ -25,6 +29,7 @@ ImageDeal 是一款基于 **Tauri 2 + React 19 + Rust** 构建的本地桌面端
 - **分屏画质对比（Before / After Compare）**：内置前后分屏滑块对比弹窗，支持滚轮缩放、鼠标拖拽平移、实时画质预览与体积对比。
 - **内置与自定义预设**：提供高质量 / 均衡 / 高压缩内置预设，并支持将常用参数保存为自定义预设随时切换。
 - **外观与国际化**：支持 **浅色 / 深色 / 跟随系统** 主题切换，完整内置 **中文 / English** 双语界面。
+- **应用内更新检测与下载**：设置页面支持检测 [GitHub Releases](https://github.com/zhangwenchao03/image-deal/releases) 最新版本、流式下载对应平台安装包并一键启动安装。
 - **Windows 资源管理器右键集成**：支持一键注册 / 卸载 **HKCU 用户级右键菜单**（无需 UAC 管理员权限），支持单实例唤醒并直接将文件或文件夹导入队列。
 
 ---
@@ -56,13 +61,13 @@ ImageDeal 是一款基于 **Tauri 2 + React 19 + Rust** 构建的本地桌面端
 image-deal/
 ├── src/                        # React + TypeScript 前端源码
 │   ├── components/             # 顶栏、队列、配置面板、分屏对比、设置与确认弹窗
-│   ├── hooks/                  # 主题管理 Hook
+│   ├── hooks/                  # 主题管理与版本更新检测 Hook
 │   ├── i18n/                   # 中英文国际化文案
 │   ├── lib/                    # Tauri IPC 封装与格式化工具
 │   └── types/                  # IPC 协议与队列状态类型定义
 ├── src-tauri/                  # Tauri 2 + Rust 后端源码
 │   ├── src/
-│   │   ├── commands/           # scan / compress / presets / settings / system IPC 命令
+│   │   ├── commands/           # scan / compress / presets / settings / system / update IPC 命令
 │   │   ├── engine/             # decode / resize / encode / metadata / output 核心引擎
 │   │   ├── models.rs           # 配置、预设与事件数据模型
 │   │   ├── state.rs            # 应用运行状态与取消令牌
@@ -85,7 +90,9 @@ image-deal/
 ### 常用命令 / Commands
 
 ```bash
-# 1. 安装前端依赖
+# 克隆仓库并安装前端依赖
+git clone https://github.com/zhangwenchao03/image-deal.git
+cd image-deal
 npm install
 
 # 2. 启动桌面开发模式（前端热更新 + Rust 后端）
@@ -121,13 +128,13 @@ npm run build
 
 ```bash
 # 更新版本号并提交后，创建并推送以 v 开头的标签
-git tag -a v1.0.1 -m "ImageDeal v1.0.1"
-git push origin v1.0.1
+git tag -a v1.2.0 -m "PixPress v1.2.0"
+git push origin v1.2.0
 ```
 
 ### 方式二：GitHub 页面手动触发
 
-在仓库页面进入 **Actions → Release → Run workflow**：
-- **tag**（可选）：指定发布标签（如 `v1.0.1`），留空则自动读取 `package.json` 中的版本号生成 `v<version>`。
+在 [GitHub Actions](https://github.com/zhangwenchao03/image-deal/actions) 页面进入 **Actions → Release → Run workflow**：
+- **tag**（可选）：指定发布标签（如 `v1.2.0`），留空则自动读取 `package.json` 中的版本号生成 `v<version>`。
 - **draft** / **prerelease**（可选）：按需勾选草稿发布或预发布标记。
 

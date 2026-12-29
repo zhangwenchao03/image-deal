@@ -62,5 +62,5 @@ pub fn run() {
             commands::update::open_downloaded_file,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running ImageDeal application");
+        .expect("error while running PixPress application");
 }

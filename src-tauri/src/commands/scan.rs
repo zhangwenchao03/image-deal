@@ -185,7 +185,7 @@ pub fn import_clipboard_image_sync(
     let (width, height) = probe_dimensions_from_bytes(&final_bytes, format)
         .map_err(|e| format!("Failed to read clipboard image dimensions: {e}"))?;
 
-    let temp_dir = std::env::temp_dir().join("imagedeal-clipboard");
+    let temp_dir = std::env::temp_dir().join("pixpress-clipboard");
     fs::create_dir_all(&temp_dir)
         .map_err(|e| format!("Failed to create clipboard temp directory: {e}"))?;
 

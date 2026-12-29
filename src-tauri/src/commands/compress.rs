@@ -65,7 +65,7 @@ pub async fn start_batch(
         if !items.is_empty() {
             let pool = rayon::ThreadPoolBuilder::new()
                 .num_threads(clamped_concurrency)
-                .thread_name(|idx| format!("imagedeal-worker-{idx}"))
+                .thread_name(|idx| format!("pixpress-worker-{idx}"))
                 .build();
 
             let run_work = || {

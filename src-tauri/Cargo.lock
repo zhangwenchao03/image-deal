@@ -1997,41 +1997,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "imagedeal"
-version = "1.1.1"
-dependencies = [
- "base64 0.22.1",
- "dirs 6.0.0",
- "fast_image_resize",
- "image",
- "imagequant",
- "img-parts",
- "kamadak-exif",
- "mozjpeg",
- "native-tls",
- "oxipng",
- "ravif",
- "rayon",
- "rgb",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-fs",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "thiserror 2.0.27",
- "trash",
- "ureq",
- "uuid",
- "walkdir",
- "webp",
- "winreg",
- "zenavif",
-]
-
-[[package]]
 name = "imagequant"
 version = "4.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3313,6 +3278,41 @@ dependencies = [
  "atomic-waker",
  "fastrand",
  "futures-io",
+]
+
+[[package]]
+name = "pixpress"
+version = "1.1.1"
+dependencies = [
+ "base64 0.22.1",
+ "dirs 6.0.0",
+ "fast_image_resize",
+ "image",
+ "imagequant",
+ "img-parts",
+ "kamadak-exif",
+ "mozjpeg",
+ "native-tls",
+ "oxipng",
+ "ravif",
+ "rayon",
+ "rgb",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-fs",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "thiserror 2.0.27",
+ "trash",
+ "ureq",
+ "uuid",
+ "walkdir",
+ "webp",
+ "winreg",
+ "zenavif",
 ]
 
 [[package]]
