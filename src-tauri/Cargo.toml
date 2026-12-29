@@ -1,0 +1,55 @@
+[package]
+name = "imagedeal"
+version = "0.1.0"
+description = "ImageDeal — lightweight cross-platform batch image compressor"
+authors = ["ImageDeal"]
+edition = "2021"
+rust-version = "1.96"
+resolver = "3"
+
+[lib]
+name = "imagedeal_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+thiserror = "2"
+dirs = "6"
+uuid = { version = "1", features = ["v4"] }
+rayon = "1"
+walkdir = "2"
+trash = "5"
+
+# Image decoding, resizing, encoding & metadata (verified MSVC-compatible without nasm/cmake/perl)
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "rayon"] }
+fast_image_resize = { version = "5", features = ["image"] }
+imagequant = "4"
+oxipng = { version = "9", default-features = false, features = ["parallel"] }
+webp = "0.3"
+ravif = { version = "0.13", default-features = false, features = ["threading"] }
+rgb = "0.8"
+zenavif = { version = "0.2", default-features = false }
+mozjpeg = { version = "0.10", default-features = false }
+kamadak-exif = "0.6"
+img-parts = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
