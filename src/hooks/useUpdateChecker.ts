@@ -57,7 +57,9 @@ export function useUpdateChecker(): UpdateCheckerState {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const checkingRef = useRef(false);
+  const checkSilentRef = useRef(true);
   const downloadingRef = useRef(false);
+  const installingRef = useRef(false);
   const infoRef = useRef<UpdateCheckResult | null>(null);
   infoRef.current = info;
   const downloadedRef = useRef<UpdateDownloadResult | null>(null);
@@ -85,9 +87,23 @@ export function useUpdateChecker(): UpdateCheckerState {
   }, []);
 
   const checkNow = useCallback(async (options?: { silent?: boolean }) => {
-    if (checkingRef.current) return;
-    checkingRef.current = true;
     const silent = options?.silent === true;
+
+    // Never disrupt an active download or install
+    if (downloadingRef.current || installingRef.current) return;
+
+    // Coalesce concurrent checks (including React StrictMode double-effects)
+    if (checkingRef.current) {
+      if (!silent) {
+        checkSilentRef.current = false;
+        setStatus("checking");
+        setCheckError(null);
+      }
+      return;
+    }
+
+    checkingRef.current = true;
+    checkSilentRef.current = silent;
 
     if (!silent) {
       setStatus("checking");
@@ -106,6 +122,7 @@ export function useUpdateChecker(): UpdateCheckerState {
         setDownloadedFile(null);
         setDownloadError(null);
         setInstalling(false);
+        installingRef.current = false;
         setInstallResult(null);
         setInstallError(null);
       }
@@ -113,7 +130,7 @@ export function useUpdateChecker(): UpdateCheckerState {
       setStatus("checked");
       setCheckError(null);
     } catch (err) {
-      if (!silent) {
+      if (!checkSilentRef.current) {
         setStatus("error");
         setCheckError(err instanceof Error ? err.message : String(err));
       }
@@ -138,7 +155,7 @@ export function useUpdateChecker(): UpdateCheckerState {
 
   const startDownload = useCallback(async () => {
     const current = infoRef.current;
-    if (!current || downloadingRef.current) return;
+    if (!current || downloadingRef.current || installingRef.current) return;
 
     if (!current.downloadUrl || !current.assetName) {
       await openUrl(current.releaseUrl);
@@ -151,6 +168,7 @@ export function useUpdateChecker(): UpdateCheckerState {
     setInstallError(null);
     setInstallResult(null);
     setInstalling(false);
+    installingRef.current = false;
     setActionError(null);
     setDownloadedFile(null);
     setDownloadProgress({
@@ -177,15 +195,18 @@ export function useUpdateChecker(): UpdateCheckerState {
     }
 
     // Automatically trigger in-place installation immediately after download completes
+    installingRef.current = true;
     setInstalling(true);
     try {
       const result = await installUpdate(downloaded.filePath);
       setInstallResult(result);
       if (!result.willExit) {
+        installingRef.current = false;
         setInstalling(false);
       }
     } catch (err) {
       setInstallError(err instanceof Error ? err.message : String(err));
+      installingRef.current = false;
       setInstalling(false);
     } finally {
       downloadingRef.current = false;

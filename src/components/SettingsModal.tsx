@@ -57,12 +57,12 @@ export function SettingsModal({
   const [contextMenuError, setContextMenuError] = useState<string | null>(null);
   const [notesExpanded, setNotesExpanded] = useState(false);
 
-  // Trigger an automatic check when opening Settings if not yet checked this session
+  // Automatically trigger a fresh version check every time Settings opens
+  // (safely skipped inside checkNow if checking, downloading, or installing)
+  const { checkNow } = updateChecker;
   useEffect(() => {
-    if (updateChecker.status === "idle") {
-      void updateChecker.checkNow();
-    }
-  }, [updateChecker.status, updateChecker.checkNow]);
+    void checkNow();
+  }, [checkNow]);
 
   // Sync live context menu status from OS on modal open
   useEffect(() => {
@@ -351,7 +351,7 @@ export function SettingsModal({
                       {u.currentVersion}
                     </span>
                     <div className="mt-0.5 font-mono-num font-semibold text-[var(--text-primary)]">
-                      v{updateInfo?.currentVersion ?? "1.0.0"}
+                      v{updateInfo?.currentVersion ?? "1.2.1"}
                     </div>
                   </div>
 
@@ -367,14 +367,14 @@ export function SettingsModal({
                   </div>
                 </div>
 
-                {updateChecker.status === "checked" && updateInfo && !updateInfo.hasUpdate && (
+                {updateInfo && !updateInfo.hasUpdate && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-[var(--success)]/25 bg-[var(--success-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--success)]">
                     <CheckCircle2 className="h-3 w-3" />
                     {u.upToDate}
                   </span>
                 )}
 
-                {updateChecker.status === "checked" && updateInfo?.hasUpdate && (
+                {updateInfo?.hasUpdate && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
                     {u.updateAvailable}
                   </span>
@@ -382,7 +382,7 @@ export function SettingsModal({
               </div>
 
               {/* Up-to-date subtle GitHub link */}
-              {updateChecker.status === "checked" && updateInfo && !updateInfo.hasUpdate && (
+              {updateInfo && !updateInfo.hasUpdate && (
                 <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5 text-[11px]">
                   <span className="text-[var(--text-muted)]">
                     {formattedPublishedDate
@@ -401,7 +401,7 @@ export function SettingsModal({
               )}
 
               {/* Update Available Banner */}
-              {updateChecker.status === "checked" && updateInfo?.hasUpdate && (
+              {updateInfo?.hasUpdate && (
                 <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
                   <div className="rounded-lg border border-[var(--accent)]/25 bg-[var(--accent-soft)]/55 p-3 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
