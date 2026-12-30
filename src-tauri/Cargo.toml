@@ -1,6 +1,6 @@
 [package]
 name = "pixpress"
-version = "1.2.1"
+version = "1.2.2"
 description = "PixPress — lightweight cross-platform batch image compressor"
 authors = ["PixPress"]
 edition = "2021"

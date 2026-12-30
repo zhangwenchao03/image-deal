@@ -815,7 +815,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
   }
   await new Promise((r) => setTimeout(r, 320));
   return {
-    currentVersion: "1.2.1",
+    currentVersion: "1.2.2",
     latestVersion: "1.3.0",
     hasUpdate: true,
     releaseName: "PixPress v1.3.0",
